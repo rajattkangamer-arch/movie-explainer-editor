@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Movie Script Explainer Video Editor</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1f2937;
+      --border: #374151;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 12px; padding-bottom: 40px; }
+    h1 { font-size: 1.2rem; margin-bottom: 4px; color: #fff; }
+    .subtitle { font-size: 0.82rem; color: var(--muted); margin-bottom: 12px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .panel-title { font-size: 0.92rem; font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    input[type="file"], input[type="text"], input[type="number"], textarea, select {
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.85rem;
+    }
+    textarea { min-height: 90px; resize: vertical; line-height: 1.4; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary { background: var(--card); border: 1px solid var(--border); }
+    button.success { background: var(--success); }
+    button.danger { background: var(--danger); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .canvas-wrap {
+      width: 100%;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+    canvas { max-width: 100%; max-height: 360px; display: block; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    .slider-group { margin-bottom: 8px; }
+    .slider-group input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .toggle-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .toggle-item {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--card); padding: 6px 10px; border-radius: 8px;
+      border: 1px solid var(--border); font-size: 0.8rem; cursor: pointer;
+    }
+    .beat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      margin-top: 8px;
+    }
+    .beat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 0.78rem; color: var(--muted); }
+    .progress-bar { width: 100%; height: 8px; background: var(--card); border-radius: 4px; overflow: hidden; margin-top: 8px; display: none; }
+    .progress-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.1s; }
+    .time-badge { font-family: monospace; font-size: 0.82rem; color: #93c5fd; }
+  </style>
+</head>
+<body>
+
+  <h1>🎬 Movie Script Explainer Editor</h1>
+  <p class="subtitle">Script Beats • Cloned Voiceover Sync • Copyright-Safe Visuals • WebM Export</p>
+
+  <!-- Preview Panel -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>Preview</span>
+      <select id="aspectRatio" style="width:auto; padding:4px 8px;">
+        <option value="16:9">16:9 (YouTube)</option>
+        <option value="9:16">9:16 (Shorts/Reels)</option>
+      </select>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="canvas" width="1280" height="720"></canvas>
+    </div>
+    <div class="controls">
+      <button id="playBtn">▶ Play</button>
+      <button id="pauseBtn" class="secondary">⏸ Pause</button>
+      <button id="restartBtn" class="secondary">⟲ Restart</button>
+      <span class="time-badge" id="timeDisplay">00:00 / 00:00</span>
+    </div>
+    <div class="slider-group">
+      <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" />
+    </div>
+  </div>
+
+  <!-- Media Upload Panel -->
+  <div class="panel">
+    <div class="panel-title">1. Media Upload</div>
+    <div class="grid-2">
+      <div>
+        <label>Movie Scene (Video)</label>
+        <input type="file" id="videoInput" accept="video/*" />
+      </div>
+      <div>
+        <label>Cloned Voiceover (MP3/WAV)</label>
+        <input type="file" id="audioInput" accept="audio/*" />
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:10px;">
+      <div class="slider-group">
+        <label>Original Video Audio: <span id="vidVolVal">15</span>%</label>
+        <input type="range" id="vidVol" min="0" max="100" value="15" />
+      </div>
+      <div class="slider-group">
+        <label>Voiceover Audio: <span id="voVolVal">100</span>%</label>
+        <input type="range" id="voVol" min="0" max="100" value="100" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Copyright Safety Filters -->
+  <div class="panel">
+    <div class="panel-title">2. Copyright-Safe Visuals & Watermark</div>
+    <div class="toggle-list">
+      <label class="toggle-item"><input type="checkbox" id="optZoom" checked /> Slow Zoom</label>
+      <label class="toggle-item"><input type="checkbox" id="optMirror" /> Mirror Flip</label>
+      <label class="toggle-item"><input type="checkbox" id="optColor" checked /> Color Shift</label>
+      <label class="toggle-item"><input type="checkbox" id="optLetterbox" checked /> Letterbox Bars</label>
+    </div>
+    <div style="margin-top:8px;">
+      <label>Channel Watermark Text</label>
+      <input type="text" id="watermarkText" value="@YourChannel" placeholder="e.g. @MovieExplained" />
+    </div>
+  </div>
+
+  <!-- Script to Timeline Beats -->
+  <div class="panel">
+    <div class="panel-title">3. Story Script → Timeline Beats</div>
+    <label>Apni explanation script paste karein (har line ya full stop se auto-split hoga)</label>
+    <textarea id="scriptInput" placeholder="Yahan scene ki shuruat hoti hai jab hero kamre mein aata hai. Use pata chalta hai ki sab kuch ek jaal tha. Ab kahani mein bada twist aane wala hai."></textarea>
+    <div class="row" style="margin-top:8px;">
+      <button id="splitBtn">⚡ Auto-Split into Beats</button>
+      <button id="addBeatBtn" class="secondary">+ Add Beat</button>
+    </div>
+    <div id="beatsList"></div>
+  </div>
+
+  <!-- Export Panel -->
+  <div class="panel">
+    <div class="panel-title">4. Export Final Video</div>
+    <p class="subtitle" style="margin-bottom:8px;">Video real-time play hokar <b>.webm</b> format mein save hogi.</p>
+    <button id="exportBtn" class="success" style="width:100%;">⬇ Export WebM Video</button>
+    <div class="progress-bar" id="exportProgress"><div class="progress-fill" id="exportFill"></div></div>
+    <p id="exportStatus" class="subtitle" style="margin-top:6px;"></p>
+  </div>
+
+  <!-- Hidden Media Elements -->
+  <video id="srcVideo" playsinline crossorigin="anonymous" style="display:none;"></video>
+  <audio id="srcAudio" crossorigin="anonymous" style="display:none;"></audio>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const video = document.getElementById('srcVideo');
+    const audio = document.getElementById('srcAudio');
+
+    let beats = [];
+    let hasVideo = false, hasAudio = false;
+    let isExporting = false;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    // Web Audio API for mixing video + voiceover during export
+    let audioCtx = null, destNode = null, vidGain = null, voGain = null;
+    function initAudioGraph() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      destNode = audioCtx.createMediaStreamDestination();
+      const vSrc = audioCtx.createMediaElementSource(video);
+      const aSrc = audioCtx.createMediaElementSource(audio);
+      vidGain = audioCtx.createGain();
+      voGain = audioCtx.createGain();
+      vidGain.gain.value = document.getElementById('vidVol').value / 100;
+      voGain.gain.value = document.getElementById('voVol').value / 100;
+      vSrc.connect(vidGain);
+      aSrc.connect(voGain);
+      vidGain.connect(audioCtx.destination);
+      voGain.connect(audioCtx.destination);
+      vidGain.connect(destNode);
+      voGain.connect(destNode);
+    }
+
+    // Aspect Ratio
+    document.getElementById('aspectRatio').addEventListener('change', (e) => {
+      if (e.target.value === '9:16') {
+        canvas.width = 720; canvas.height = 1280;
+      } else {
+        canvas.width = 1280; canvas.height = 720;
+      }
+      renderFrame();
+    });
+
+    // File uploads
+    document.getElementById('videoInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      video.src = URL.createObjectURL(file);
+      hasVideo = true;
+      video.load();
+    });
+    document.getElementById('audioInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      audio.src = URL.createObjectURL(file);
+      hasAudio = true;
+      audio.load();
+    });
+
+    // Volume sliders
+    document.getElementById('vidVol').addEventListener('input', (e) => {
+      document.getElementById('vidVolVal').textContent = e.target.value;
+      if (vidGain) vidGain.gain.value = e.target.value / 100;
+      else video.volume = e.target.value / 100;
+    });
+    document.getElementById('voVol').addEventListener('input', (e) => {
+      document.getElementById('voVolVal').textContent = e.target.value;
+      if (voGain) voGain.gain.value = e.target.value / 100;
+      else audio.volume = e.target.value / 100;
+    });
+
+    // Format time
+    function fmt(sec) {
+      if (!sec || isNaN(sec)) return '00:00';
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // Playback Controls
+    document.getElementById('playBtn').addEventListener('click', () => {
+      initAudioGraph();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (hasVideo) video.play().catch(()=>{});
+      if (hasAudio) audio.play().catch(()=>{});
+    });
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      if (hasVideo) video.pause();
+      if (hasAudio) audio.pause();
+    });
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      if (hasVideo) video.currentTime = 0;
+      if (hasAudio) audio.currentTime = 0;
+      renderFrame();
+    });
+
+    document.getElementById('seekBar').addEventListener('input', (e) => {
+      const dur = Math.max(video.duration || 0, audio.duration || 0);
+      const t = (e.target.value / 100) * dur;
+      if (hasVideo) video.currentTime = t;
+      if (hasAudio) audio.currentTime = t;
+    });
+
+    // Script Auto-Split into Beats
+    document.getElementById('splitBtn').addEventListener('click', () => {
+      const raw = document.getElementById('scriptInput').value.trim();
+      if (!raw) return;
+      const parts = raw.split(/(?<=[.!?।])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+      const totalDur = hasAudio && audio.duration ? audio.duration : (hasVideo && video.duration ? video.duration : parts.length * 4);
+      const avg = +(totalDur / parts.length).toFixed(1);
+      let cursor = 0;
+      beats = parts.map((text, i) => {
+        const b = { id: Date.now() + i, start: +cursor.toFixed(1), duration: avg, badge: `PART ${i+1}`, text };
+        cursor += avg;
+        return b;
+      });
+      renderBeats();
+    });
+
+    document.getElementById('addBeatBtn').addEventListener('click', () => {
+      const last = beats[beats.length - 1];
+      const start = last ? +(last.start + last.duration).toFixed(1) : 0;
+      beats.push({ id: Date.now(), start, duration: 4, badge: 'NOTE', text: 'New caption line...' });
+      renderBeats();
+    });
+
+    function renderBeats() {
+      const box = document.getElementById('beatsList');
+      box.innerHTML = '';
+      beats.forEach((b, idx) => {
+        const el = document.createElement('div');
+        el.className = 'beat-card';
+        el.innerHTML = `
+          <div class="beat-header">
+            <span>Beat #${idx + 1}</span>
+            <button class="danger" style="padding:2px 6px; font-size:0.72rem;" data-del="${idx}">✕</button>
+          </div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div><label>Start (sec)</label><input type="number" step="0.1" value="${b.start}" data-f="start" data-i="${idx}" /></div>
+            <div><label>Duration (sec)</label><input type="number" step="0.1" value="${b.duration}" data-f="duration" data-i="${idx}" /></div>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label>Callout Badge</label>
+            <input type="text" value="${b.badge}" data-f="badge" data-i="${idx}" />
+          </div>
+          <div>
+            <label>Caption Text</label>
+            <input type="text" value="${b.text.replace(/"/g,'&quot;')}" data-f="text" data-i="${idx}" />
+          </div>
+        `;
+        box.appendChild(el);
+      });
+      box.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const i = +e.target.dataset.i;
+          const f = e.target.dataset.f;
+          beats[i][f] = (f === 'start' || f === 'duration') ? parseFloat(e.target.value) || 0 : e.target.value;
+        });
+      });
+      box.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          beats.splice(+e.target.dataset.del, 1);
+          renderBeats();
+        });
+      });
+    }
+
+    // Wrap text helper for Canvas
+    function wrapText(text, maxWidth) {
+      const words = text.split(' ');
+      const lines = [];
+      let line = '';
+      for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width > maxWidth && line) {
+          lines.push(line);
+          line = w;
+        } else line = test;
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    // Render Loop
+    function renderFrame() {
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(0, 0, w, h);
+
+      const t = hasAudio && !audio.paused ? audio.currentTime : (hasVideo ? video.currentTime : 0);
+      const dur = Math.max(video.duration || 0, audio.duration || 0);
+      document.getElementById('timeDisplay').textContent = `${fmt(t)} / ${fmt(dur)}`;
+      if (dur > 0) document.getElementById('seekBar').value = (t / dur) * 100;
+
+      // Draw Video with copyright-safe transforms
+      if (hasVideo && video.readyState >= 2) {
+        ctx.save();
+        if (document.getElementById('optColor').checked) {
+          ctx.filter = 'contrast(1.08) saturate(1.12) brightness(1.03)';
+        }
+        ctx.translate(w / 2, h / 2);
+        if (document.getElementById('optMirror').checked) {
+          ctx.scale(-1, 1);
+        }
+        const zoom = document.getElementById('optZoom').checked ? 1.04 + 0.04 * Math.sin(t * 0.4) : 1.0;
+        const vr = video.videoWidth / video.videoHeight;
+        const cr = w / h;
+        let dw, dh;
+        if (vr > cr) { dh = h * zoom; dw = dh * vr; }
+        else { dw = w * zoom; dh = dw / vr; }
+        ctx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Upload Movie Scene & Script', w / 2, h / 2);
+      }
+
+      // Letterbox Bars
+      if (document.getElementById('optLetterbox').checked) {
+        const barH = Math.round(h * 0.08);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, barH);
+        ctx.fillRect(0, h - barH, w, barH);
+      }
+
+      // Watermark
+      const wm = document.getElementById('watermarkText').value.trim();
+      if (wm) {
+        ctx.font = '600 22px sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.textAlign = 'right';
+        ctx.fillText(wm, w - 24, 42);
+      }
+
+      // Active Beat Caption & Callout Badge
+      const active = beats.find(b => t >= b.start && t < b.start + b.duration);
+      if (active) {
+        // Callout Badge
+        if (active.badge) {
+          ctx.font = 'bold 22px sans-serif';
+          const bw = ctx.measureText(active.badge).width + 28;
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(28, 28, bw, 38);
+          ctx.fillStyle = '#fff';
+          ctx.textAlign = 'left';
+          ctx.fillText(active.badge, 42, 54);
+        }
+        // Styled Caption Box
+        const fontSize = w < 800 ? 30 : 34;
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        ctx.textAlign = 'center';
+        const lines = wrapText(active.text, w * 0.84);
+        const lh = fontSize + 10;
+        const boxH = lines.length * lh + 24;
+        const boxY = h - boxH - (document.getElementById('optLetterbox').checked ? h * 0.09 : 28);
+        ctx.fillStyle = 'rgba(0,0,0,0.72)';
+        ctx.fillRect(w * 0.06, boxY, w * 0.88, boxH);
+        ctx.fillStyle = '#facc15';
+        lines.forEach((ln, i) => {
+          ctx.fillText(ln, w / 2, boxY + 14 + fontSize + i * lh - 6);
+        });
+      }
+
+      // Export progress update
+      if (isExporting && dur > 0) {
+        const pct = Math.min(100, (t / dur) * 100);
+        document.getElementById('exportFill').style.width = `${pct}%`;
+        if (t >= dur - 0.1 || (hasAudio && audio.ended) || (!hasAudio && video.ended)) {
+          stopExport();
+        }
+      }
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    // Export WebM
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      if (!hasVideo && !hasAudio) {
+        alert('Pehle kam se kam ek Video ya Voiceover upload karein.');
+        return;
+      }
+      initAudioGraph();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const canvasStream = canvas.captureStream(30);
+      const combined = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...destNode.stream.getAudioTracks()
+      ]);
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(combined, { mimeType: 'video/webm;codecs=vp8,opus' });
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `movie-explainer-${Date.now()}.webm`;
+        a.click();
+        document.getElementById('exportStatus').textContent = 'Export complete! File download ho gayi.';
+        document.getElementById('exportBtn').disabled = false;
+      };
+      if (hasVideo) video.currentTime = 0;
+      if (hasAudio) audio.currentTime = 0;
+      isExporting = true;
+      document.getElementById('exportProgress').style.display = 'block';
+      document.getElementById('exportStatus').textContent = 'Exporting... kripya tab band na karein.';
+      document.getElementById('exportBtn').disabled = true;
+      mediaRecorder.start();
+      if (hasVideo) v
